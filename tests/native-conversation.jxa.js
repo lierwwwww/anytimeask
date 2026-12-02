@@ -1,0 +1,20 @@
+ObjC.import('AppKit');ObjC.import('WebKit');
+var sourcePath=ObjC.unwrap($.NSFileManager.defaultManager.currentDirectoryPath)+'/src/app.js';
+var source=ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError($(sourcePath),$.NSUTF8StringEncoding,null));
+eval(source.slice(source.indexOf('function installConversationUI(){'),source.indexOf('function screenList(){')));
+eval(source.slice(source.indexOf("ObjC.registerSubclass({name:'AnytimeChatWebView'"),source.indexOf("ObjC.registerSubclass({name:'AnytimeFloatingController'")));
+var events=[],result=null;
+ObjC.registerSubclass({name:'ConversationFixtureHandler',superclass:'NSObject',methods:{'userContentController:didReceiveScriptMessage:':{types:['void',['id','id']],implementation:function(content,message){events.push(ObjC.deepUnwrap(message.body));}}}});
+var config=$.WKWebViewConfiguration.alloc.init;config.websiteDataStore=$.WKWebsiteDataStore.nonPersistentDataStore;
+var handler=$.ConversationFixtureHandler.alloc.init;config.userContentController.addScriptMessageHandlerName(handler,'anytimeSession');
+config.userContentController.addUserScript($.WKUserScript.alloc.initWithSourceInjectionTimeForMainFrameOnly($('('+installConversationUI.toString()+')();'),1,true));
+var view=$.AnytimeChatWebView.alloc.initWithFrameConfiguration($.NSMakeRect(0,0,390,700),config);
+if(!view.acceptsFirstMouse(null))throw Error('First click rejected');
+function waitFor(test){var until=Date.now()+5000;while(!test()&&Date.now()<until)$.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.03));if(!test())throw Error('Fixture timed out');}
+view.loadHTMLStringBaseURL($('<html><head><title>任意名字 - ChatGPT</title></head><body><div id="page-header"><span id="fixture-title">任意名字</span><button>显示侧边栏</button></div><main><article data-message-author-role="user" id="fixture-message">任意名字</article><div id="prompt-textarea" contenteditable="true" role="textbox"></div></main></body></html>'),$.NSURL.URLWithString('https://chatgpt.com/c/fixture-1'));
+waitFor(function(){return events.some(function(e){return e.event==='conversation-ready';});});
+view.evaluateJavaScriptCompletionHandler($('JSON.stringify({title:document.getElementById("fixture-title").textContent,message:document.getElementById("fixture-message").textContent,button:document.querySelector("button").textContent})'),function(value,error){if(ObjC.unwrap(error))throw Error('Inspect failed');result=JSON.parse(ObjC.unwrap(value));});
+waitFor(function(){return result!==null;});if(result.title!==''||result.message!=='任意名字'||result.button!=='显示侧边栏')throw Error('Header hiding changed message or button');
+view.loadHTMLStringBaseURL($('<html><head><title>ChatGPT</title></head><body><main><div><p>无法加载此 ChatGPT 对话</p><button>再试一次</button></div></main></body></html>'),$.NSURL.URLWithString('https://chatgpt.com/c/fixture-2'));
+waitFor(function(){return events.some(function(e){return e.event==='conversation-unavailable'&&e.url.indexOf('fixture-2')>=0;});});
+'PASS: real WebKit arbitrary-title hiding, preserved message/button, unavailable-page detection and native first-click acceptance (isolated offline fixtures).';

@@ -1,0 +1,32 @@
+const fs = require('fs');
+const vm = require('vm');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+let now = 1000;
+const screen = {frame:{origin:{x:0,y:0},size:{width:1440,height:900}},visibleFrame:{origin:{x:0,y:0},size:{width:1440,height:870}}};
+const $ = value => value;
+Object.assign($, {NSUserDefaults:{standardUserDefaults:{stringForKey:()=>''}}, NSScreen:{screens:{count:1,objectAtIndex:()=>screen},mainScreen:screen},NSEvent:{pressedMouseButtons:0},NSMakeRect:(x,y,width,height)=>({origin:{x,y},size:{width,height}}),NSApplication:{sharedApplication:{activateIgnoringOtherApps(){}}}});
+const context = { $,ObjC:{import(){},unwrap:x=>x,registerSubclass(){}},Date:{now:()=>now}};
+vm.createContext(context);
+vm.runInContext((fs.readFileSync(path.join(__dirname,'../src/motion.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8')),context);
+context.panel={frame:{},setFrameDisplay(r){this.frame=r;},makeKeyAndOrderFront(){},orderOut(){}};
+context.web={};context.startWindowMotion=()=>{};
+function pointer(x,y,elapsed=0){now+=elapsed;context.trackPointer({x,y},now);}
+const corner=()=>pointer(1439,899);
+corner();pointer(0,0,80);assert.equal(context.shown,false,'fast pass must not open');
+corner();pointer(1439,899,160);assert.equal(context.shown,true,'intentional corner dwell opens');
+pointer(0,0,80);pointer(0,0,200);assert.equal(context.shown,false,'accidental opening dismisses quickly');
+corner();pointer(1439,899,160);
+pointer(1300,700,80);pointer(1300,700,160);assert.equal(context.entered,true,'entering and reading counts as use');
+pointer(0,0,80);pointer(0,0,240);assert.equal(context.shown,true,'normal use has a forgiving delay');
+pointer(0,0,760);assert.equal(context.shown,false,'normal use dismisses after one second');
+corner();pointer(1439,899,160);pointer(0,0,80);pointer(1300,700,80);pointer(1300,700,160);assert.equal(context.shown,true,'moving through brief gap toward window remains possible');
+context.fixed=true;pointer(0,0,80);pointer(0,0,5000);assert.equal(context.shown,true,'pinned window stays visible');
+context.fixed=false;context.conceal();context.reveal(screen,true);pointer(0,0,80);pointer(0,0,1000);assert.equal(context.shown,true,'manual opening retains startup grace');
+console.log('Passed hover dwell, accidental dismissal, normal-use delay, transition, pinned and manual opening regressions.');
+
+context.place(screen);assert.equal(context.panel.frame.origin.x+context.panel.frame.size.width,1440,'window touches physical right edge');
+assert.equal(context.panel.frame.origin.y+context.panel.frame.size.height,870,'existing top alignment preserved');
+const secondary={frame:{origin:{x:-1600,y:200},size:{width:1600,height:1000}},visibleFrame:{origin:{x:-1600,y:200},size:{width:1540,height:970}}};
+context.place(secondary);assert.equal(context.panel.frame.origin.x+context.panel.frame.size.width,0,'offset display uses its physical right edge even with a right-side inset');
+console.log('Passed right-edge positioning and unchanged top alignment on primary and offset displays.');
