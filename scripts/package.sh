@@ -7,7 +7,7 @@ if [[ ! -d "$app_path" || ! -f "$app_path/Contents/Info.plist" ]]; then
   exit 1
 fi
 /usr/bin/codesign --verify --strict "$app_path"
-archive_path="$project_dir/dist/AnytimeAsk-v0.1.0-beta.1-macos.zip"
+archive_path="$project_dir/dist/AnytimeAsk-v0.1.0-beta2-macos.zip"
 mkdir -p "$project_dir/dist"
 if [[ -e "$archive_path" ]]; then
   print -u2 '压缩包已存在，请先移走旧包。'

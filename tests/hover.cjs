@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 let now = 1000;
 const screen = {frame:{origin:{x:0,y:0},size:{width:1440,height:900}},visibleFrame:{origin:{x:0,y:0},size:{width:1440,height:870}}};
 const $ = value => value;
-Object.assign($, {NSUserDefaults:{standardUserDefaults:{stringForKey:()=>''}}, NSScreen:{screens:{count:1,objectAtIndex:()=>screen},mainScreen:screen},NSEvent:{pressedMouseButtons:0},NSMakeRect:(x,y,width,height)=>({origin:{x,y},size:{width,height}}),NSApplication:{sharedApplication:{activateIgnoringOtherApps(){}}}});
+Object.assign($, {NSUserDefaults:{standardUserDefaults:{doubleForKey:()=>0,stringForKey:()=>''}}, NSScreen:{screens:{count:1,objectAtIndex:()=>screen},mainScreen:screen},NSEvent:{pressedMouseButtons:0},NSMakeRect:(x,y,width,height)=>({origin:{x,y},size:{width,height}}),NSApplication:{sharedApplication:{activateIgnoringOtherApps(){}}}});
 const context = { $,ObjC:{import(){},unwrap:x=>x,registerSubclass(){}},Date:{now:()=>now}};
 vm.createContext(context);
 vm.runInContext((fs.readFileSync(path.join(__dirname,'../src/motion.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8')),context);

@@ -32,8 +32,7 @@ function updateAuthNavigation(){
  var visible=isLoginURL(currentURL());
  if(authBarVisible!==visible){
   authBarVisible=visible;authBar.hidden=!visible;
-  var b=panel.contentView.bounds;
-  web.setFrame($.NSMakeRect(0,0,b.size.width,b.size.height-(visible?34:0)));
+
  }
  backButton.enabled=true;
 }
@@ -44,7 +43,7 @@ function rebuildWebView(config){
  var b=panel.contentView.bounds;
  web=$.AnytimeChatWebView.alloc.initWithFrameConfiguration($.NSMakeRect(0,0,b.size.width,b.size.height),config);
  web.autoresizingMask=2|16;web.UIDelegate=controller;web.navigationDelegate=controller;
- panel.contentView.addSubview(web);authBar.removeFromSuperview;panel.contentView.addSubview(authBar);
+ panel.contentView.addSubview(web);
  authBarVisible=false;authBar.hidden=true;
 }
 function resetAccountSession(){
@@ -135,6 +134,26 @@ function recoverUnavailableConversation(url){
 function installConversationUI(){
  if(location.origin!=='https://chatgpt.com')return;
  var scheduled=false,lastReport='';
+ // Keep the login sheet inside the actual WebView viewport on compact windows.
+ function fitLoginSheet(){
+  document.querySelectorAll('[role="dialog"],[data-vaul-drawer],dialog[open]').forEach(function(sheet){
+   if(!/登录或注册|登入或註冊|log in or sign up/i.test(sheet.textContent))return;
+   var style=sheet.style;
+   style.setProperty('max-height','calc(100dvh - 8px)','important');
+   style.setProperty('box-sizing','border-box','important');
+   style.setProperty('overflow-y','auto','important');
+   if(sheet.matches('[data-vaul-drawer-direction="bottom"],[data-vaul-drawer]') || getComputedStyle(sheet).position==='fixed' && getComputedStyle(sheet).bottom!=='auto'){
+    style.setProperty('bottom','0','important');
+    style.setProperty('top','auto','important');
+    if(sheet.getAttribute('data-state')!=='closed'){
+     style.setProperty('transform','none','important');
+     style.setProperty('translate','none','important');
+     style.setProperty('animation','none','important');
+    }
+   }
+  });
+ }
+ window.addEventListener('resize',fitLoginSheet);
  var headerSelector='header,#page-header,#conversation-header,[data-testid="conversation-header"]';
  function hideTitle(){
   var title=document.title.replace(/\s*[-–|]\s*ChatGPT\s*$/i,'').replace(/^ChatGPT\s*[-–|]\s*/i,'').trim();
@@ -149,7 +168,7 @@ function installConversationUI(){
   });
  }
  function inspect(){
-  scheduled=false;hideTitle();
+  scheduled=false;fitLoginSheet();hideTitle();
   var url=location.origin+location.pathname;
   if(!/^https:\/\/chatgpt\.com\/(?:g\/[^/]+\/)?c\/[a-z0-9-]+\/?$/i.test(url)){lastReport='';return;}
   var composer=document.querySelector('#prompt-textarea,[contenteditable="true"][role="textbox"]');
@@ -170,7 +189,7 @@ function installConversationUI(){
 }
 function screenList(){var s=$.NSScreen.screens,result=[];for(var i=0;i<Number(s.count);i++)result.push(s.objectAtIndex(i));return result;}
 function hotScreen(mouse){var list=screenList();for(var i=0;i<list.length;i++){var r=list[i].frame;if(mouse.x>=r.origin.x+r.size.width-28 && mouse.x<=r.origin.x+r.size.width && mouse.y>=r.origin.y+r.size.height-36 && mouse.y<=r.origin.y+r.size.height)return list[i];}return null;}
-function place(screen){var r=screen.visibleFrame,edge=screen.frame;var w=Math.min(390,r.size.width-16),h=Math.min(760,r.size.height-16);panel.setFrameDisplay($.NSMakeRect(edge.origin.x+edge.size.width-w,r.origin.y+r.size.height-h,w,h),true);}
+function place(screen){var r=screen.visibleFrame,edge=screen.frame;var w=Math.min(prefs.doubleForKey("panelWidth")||380,r.size.width-16),h=Math.min(prefs.doubleForKey("panelHeight")||680,r.size.height-16);panel.setFrameDisplay($.NSMakeRect(edge.origin.x+edge.size.width-w,r.origin.y+r.size.height-h,w,h),true);}
 function reveal(screen,arm,fromHover){
  if(!panel)return;
  activeScreen=screen || $.NSScreen.mainScreen;
@@ -251,6 +270,7 @@ ObjC.registerSubclass({name:'AnytimeFloatingController',superclass:'NSObject',pr
  'windowDidMove:':{types:['void',['id']],implementation:function(sender){alignMotionBackdrop();}},
  'windowDidResize:':{types:['void',['id']],implementation:function(sender){alignMotionBackdrop();}},
  'windowWillMiniaturize:':{types:['void',['id']],implementation:function(sender){alignMotionBackdrop();}},
+ 'windowDidEndLiveResize:':{types:['void',['id']],implementation:function(sender){var size=panel.frame.size;prefs.setDoubleForKey(size.width,'panelWidth');prefs.setDoubleForKey(size.height,'panelHeight');}},
  'windowWillStartLiveResize:':{types:['void',['id']],implementation:function(sender){alignMotionBackdrop();}},
  'windowWillEnterFullScreen:':{types:['void',['id']],implementation:function(sender){alignMotionBackdrop();}},
  'windowWillExitFullScreen:':{types:['void',['id']],implementation:function(sender){alignMotionBackdrop();}},
@@ -276,9 +296,9 @@ function setup(){
  web=$.AnytimeChatWebView.alloc.initWithFrameConfiguration($.NSMakeRect(0,0,bounds.size.width,bounds.size.height),config);
  web.autoresizingMask=2|16;web.UIDelegate=controller;web.navigationDelegate=controller;panel.contentView.addSubview(web);
  // Native login recovery controls remain usable even when a provider page has no back link.
- authBar=$.NSView.alloc.initWithFrame($.NSMakeRect(0,bounds.size.height-34,bounds.size.width,34));
+ authBar=$.NSView.alloc.initWithFrame($.NSMakeRect(0,0,30,22));
  authBar.autoresizingMask=2|8;authBar.hidden=true;
- backButton=$.NSButton.alloc.initWithFrame($.NSMakeRect(8,2,30,30));
+ backButton=$.NSButton.alloc.initWithFrame($.NSMakeRect(0,0,30,22));
  backButton.title='';backButton.bordered=false;backButton.imagePosition=1;
  var backImage=$.NSImage.alloc.initWithSize($.NSMakeSize(16,20));backImage.lockFocus;
  $.NSColor.colorWithCalibratedWhiteAlpha(0.4,1).set;
@@ -287,7 +307,7 @@ function setup(){
  backImage.unlockFocus;backImage.template=true;backButton.image=backImage;
  backButton.target=controller;backButton.action='loginBack:';
  backButton.toolTip='返回上一个登录页面；没有历史时返回登录入口';backButton.setAccessibilityLabel($('上一步'));
- authBar.addSubview(backButton);panel.contentView.addSubview(authBar);
+ authBar.addSubview(backButton);
  pinOffImage=$.NSImage.alloc.initWithContentsOfFile($.NSBundle.mainBundle.pathForResourceOfType('PinOff','png'));
  pinOnImage=$.NSImage.alloc.initWithContentsOfFile($.NSBundle.mainBundle.pathForResourceOfType('PinOn','png'));
  pinOffImage.size=$.NSMakeSize(18,18);pinOnImage.size=$.NSMakeSize(18,18);
@@ -297,7 +317,7 @@ function setup(){
  updatePin();
  var pinAccessory=$.NSTitlebarAccessoryViewController.alloc.init;
  pinAccessory.view=$.NSView.alloc.initWithFrame($.NSMakeRect(0,0,43,22));
- pinAccessory.view.addSubview(pinButton);pinAccessory.layoutAttribute=2;
+ authBar.autoresizingMask=0;pinAccessory.view.setFrameSize($.NSMakeSize(73,22));pinButton.setFrameOrigin($.NSMakePoint(30,4));pinAccessory.view.addSubview(authBar);pinAccessory.view.addSubview(pinButton);pinAccessory.layoutAttribute=2;
  panel.addTitlebarAccessoryViewController(pinAccessory);
  statusItem=$.NSStatusBar.systemStatusBar.statusItemWithLength(-1);
  var iconPath=$.NSBundle.mainBundle.pathForResourceOfType('MenuBarIcon','png');

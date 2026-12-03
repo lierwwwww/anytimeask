@@ -39,7 +39,7 @@ SIGN_IDENTITY='你自己的代码签名身份' ./scripts/build.sh
 
 源码仓库包括 src、assets、scripts、tests、docs、.github 和根目录说明；build、dist、运行记录和本机密钥均排除。安装包放 GitHub Releases，源码压缩包供阅读或编译使用。
 
-发布建议使用 v0.1.0-beta.1 并标记 Pre-release。发布说明使用 docs/RELEASE_NOTES.md，先完成 docs/TEST_PLAN.md 中的安装与账号检查，再公开分享下载链接。
+发布建议使用 v0.1.0-beta.2 并标记 Pre-release。发布说明使用 docs/RELEASE_NOTES.md，先完成 docs/TEST_PLAN.md 中的安装与账号检查，再公开分享下载链接。
 
 ## 当前准备稿的状态
 
